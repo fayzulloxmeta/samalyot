@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REAL FLIGHT ACADEMY — 3D Flight Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="theme-day">
+  <div id="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">✈</div>
+        <div>
+          <div class="brand-title">REAL FLIGHT ACADEMY</div>
+          <div id="brandSubtitle" class="brand-subtitle">3D Aerodinamik Uchish Simulyatori</div>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <!-- Language Switcher -->
+        <div class="seg-group" id="langGroup" title="Til / Язык / Language">
+          <button data-lang="uz" class="active">UZ</button>
+          <button data-lang="ru">RU</button>
+          <button data-lang="en">EN</button>
+        </div>
+
+        <!-- Route Selector -->
+        <select id="routeSelect" class="ui-select" title="Marshrut">
+          <option value="tas_skd" selected>🛫 Toshkent (UTTT) → Samarqand (UTSS)</option>
+          <option value="tas_bhk">🛫 Toshkent (UTTT) → Buxoro (UTSB)</option>
+          <option value="tas_fga">🛫 Toshkent (UTTT) → Farg‘ona (UTFF)</option>
+          <option value="skd_ugc">🛫 Samarqand (UTSS) → Urganch (UTNU)</option>
+        </select>
+
+        <!-- Time of Day -->
+        <select id="timeSelect" class="ui-select">
+          <option value="sunrise">Quyosh chiqishi (Sunrise)</option>
+          <option value="day" selected>Kunduzi (Day)</option>
+          <option value="sunset">Quyosh botishi (Sunset)</option>
+          <option value="night">Tun (Night)</option>
+        </select>
+
+        <!-- Weather -->
+        <select id="weatherSelect" class="ui-select">
+          <option value="clear" selected>Musaffo (Clear)</option>
+          <option value="rain">Yomg'ir (Rain)</option>
+          <option value="fog">Tuman (Fog)</option>
+        </select>
+
+        <!-- Mouse Flight Toggle -->
+        <button id="mouseFlyBtn" class="btn btn-secondary active">🖱 Sichqoncha: ON</button>
+
+        <!-- Camera Toggle -->
+        <button id="cameraBtn" class="btn btn-secondary">📷 Tashqi kamera</button>
+
+        <!-- Pause / Resume -->
+        <button id="pauseBtn" class="btn btn-warning">⏸ To‘xtatish (P)</button>
+
+        <!-- Voice Toggle -->
+        <button id="voiceBtn" class="btn btn-secondary active">🔊 Ovoz: ON</button>
+
+        <!-- Help Modal -->
+        <button id="helpBtn" class="btn btn-primary">? Yordam (H)</button>
+      </div>
+    </header>
+
+    <!-- Main Viewport Grid -->
+    <main class="workspace">
+      <!-- Left Sidebar: Aircraft & 10 Lessons -->
+      <aside class="sidebar left-panel">
+        <section class="card">
+          <div class="card-header">
+            <h2 id="aircraftHeading">Samolyot tanlash</h2>
+            <span id="aircraftSpecBadge" class="badge">Jetliner</span>
+          </div>
+          <div id="aircraftList" class="aircraft-grid"></div>
+          <div id="aircraftSpecs" class="specs-box"></div>
+        </section>
+
+        <section class="card lessons-card">
+          <div class="card-header">
+            <h2 id="lessonsHeading">10 ta Uchish Darsi</h2>
+            <span id="totalScoreBadge" class="badge score-badge">0 / 1000</span>
+          </div>
+          <div id="lessonList" class="lesson-list"></div>
+        </section>
+      </aside>
+
+      <!-- Center 3D Canvas + Flight HUD + Live Radar Map -->
+      <section class="stage-column">
+        <div id="canvasContainer" class="canvas-wrap">
+          <canvas id="simCanvas"></canvas>
+
+          <!-- Arrival / Status Banner -->
+          <div id="arrivalBanner" class="arrival-banner hidden"></div>
+
+          <!-- Alert Banner -->
+          <div id="alertBanner" class="alert-banner hidden"></div>
+
+          <!-- Live Radar / Route Map -->
+          <div class="radar-card">
+            <div class="radar-header">
+              <span>🗺 NAVIGATSIYA XARITASI</span>
+              <span id="radarDist" class="radar-dist">0.0 km</span>
+            </div>
+            <canvas id="radarCanvas" width="210" height="165"></canvas>
+            <div id="radarRouteInfo" class="radar-footer">UTTT → UTSS</div>
+          </div>
+
+          <!-- Pause Overlay -->
+          <div id="pauseOverlay" class="pause-overlay hidden">
+            <div class="pause-box">
+              <h2 id="pauseTitle">Simulyatsiya to‘xtatildi</h2>
+              <p id="pauseDesc">Davom ettirish uchun tugmani yoki P ni bosing.</p>
+              <button id="resumeBtn" class="btn btn-primary">▶ Davom ettirish (P)</button>
+            </div>
+          </div>
+
+          <!-- Top Flight HUD Strip -->
+          <div class="hud-top-bar">
+            <div class="hud-item">
+              <span class="hud-label">AIRSPEED</span>
+              <span id="hudSpeed" class="hud-value">0 kt</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">ALTITUDE</span>
+              <span id="hudAlt" class="hud-value">0 ft</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">HEADING</span>
+              <span id="hudHdg" class="hud-value">000°</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">DIST TO DEST</span>
+              <span id="hudDist" class="hud-value">0.0 km</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">POWER</span>
+              <span id="hudPwr" class="hud-value">0%</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">FUEL</span>
+              <span id="hudFuel" class="hud-value">100%</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">GEAR</span>
+              <span id="hudGear" class="hud-value status-ok">DOWN</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">FLAPS</span>
+              <span id="hudFlaps" class="hud-value">0°</span>
+            </div>
+          </div>
+
+          <!-- 3D Cockpit Instrument Cluster Overlay -->
+          <div class="cockpit-cluster">
+            <div class="inst-card">
+              <div class="inst-title">SUN'IY UFQ (ATTITUDE)</div>
+              <div class="horizon-window">
+                <div id="horizonBall" class="horizon-ball">
+                  <div class="horizon-sky"></div>
+                  <div class="horizon-ground"></div>
+                  <div class="horizon-line"></div>
+                </div>
+                <div class="boresight-crosshair"></div>
+              </div>
+              <div id="attText" class="inst-sub">Pitch 0° | Roll 0°</div>
+            </div>
+
+            <div class="inst-card">
+              <div class="inst-title">KOMPAS / TEZLIK / BALANDLIK</div>
+              <div class="mini-readouts">
+                <div><span>SPD:</span> <strong id="cockpitSpd">0 kt</strong></div>
+                <div><span>ALT:</span> <strong id="cockpitAlt">0 ft</strong></div>
+                <div><span>HDG:</span> <strong id="cockpitHdg">000°</strong></div>
+                <div><span>ENG:</span> <strong id="cockpitEng">0%</strong></div>
+              </div>
+              <div id="yokeIndicator" class="yoke-box">
+                <span id="yokeLabel">LMB + DRAG / YOKE</span>
+                <div id="yokeDot" class="yoke-dot"></div>
+              </div>
+            </div>
+
+            <div class="inst-card">
+              <div class="inst-title">TIZIMLAR &amp; YONILG‘I</div>
+              <div class="bar-row">
+                <span>FUEL</span>
+                <div class="meter"><div id="fuelBar" class="meter-fill fuel-fill" style="width:100%"></div></div>
+                <span id="fuelPctText">100%</span>
+              </div>
+              <div class="bar-row">
+                <span>THRUST</span>
+                <div class="meter"><div id="pwrBar" class="meter-fill pwr-fill" style="width:0%"></div></div>
+                <span id="pwrPctText">0%</span>
+              </div>
+              <div class="sys-flags">
+                <span id="gearFlag" class="flag-pill flag-on">GEAR: DOWN</span>
+                <span id="flapFlag" class="flag-pill">FLAPS: 0°</span>
+                <span id="phaseFlag" class="flag-pill">PHASE: RUNWAY</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Controls Bar -->
+          <div class="controls-strip">
+            <span><kbd>W</kbd>/<kbd>S</kbd> Pitch</span>
+            <span><kbd>A</kbd>/<kbd>D</kbd> Roll</span>
+            <span><kbd>Q</kbd>/<kbd>E</kbd> Yaw</span>
+            <span><kbd>R</kbd>/<kbd>F</kbd> Throttle</span>
+            <span><kbd>C</kbd> Flaps</span>
+            <span><kbd>G</kbd> Gear</span>
+            <span><kbd>P</kbd> Pause</span>
+            <span><kbd>H</kbd> Help</span>
+            <span class="mouse-tip">🖱 Chap tugmani bosib pastga tortsangiz ↑ tepaga uchadi</span>
+          </div>
+        </div>
+
+        <!-- Disclaimer Footer -->
+        <footer id="disclaimerBox" class="disclaimer">
+          Muhim: Bu o‘quv simulyatori bo‘lib, haqiqiy samolyotni boshqarish yoki uchuvchi litsenziyasini olish o‘rnini bosmaydi. Haqiqiy parvoz uchun sertifikatlangan instruktor va tasdiqlangan o‘quv dasturi kerak.
+        </footer>
+      </section>
+
+      <!-- Right Sidebar: Active Lesson Instructions & Progress -->
+      <aside class="sidebar right-panel">
+        <section class="card lesson-detail-card">
+          <div class="card-header">
+            <span id="activeLessonTag" class="badge">DARS 1 / 10</span>
+            <span id="activeLessonPts" class="badge score-badge">+100 ball</span>
+          </div>
+          <h2 id="lessonTitle" class="lesson-title">Samolyot kabinasi va xarita bilan tanishish</h2>
+          <p id="lessonExplain" class="lesson-explain"></p>
+
+          <div class="task-box">
+            <div class="task-header">
+              <strong id="taskLabel">Virtual mashq vazifasi:</strong>
+              <span id="taskStatusText" class="task-pending">Jarayonda</span>
+            </div>
+            <p id="lessonTaskDesc" class="task-desc"></p>
+            <div class="progress-track">
+              <div id="lessonProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div id="lessonProgressLabel" class="progress-caption">0% bajarildi</div>
+          </div>
+
+          <div class="lesson-actions">
+            <button id="completeTaskBtn" class="btn btn-success">✓ Mashqni yakunlash (+100)</button>
+            <button id="resetAircraftBtn" class="btn btn-secondary">↺ Start aeroportiga</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h3 id="telemetryLogHeading">Parvoz jurnali &amp; Natijalar</h3>
+            <button id="clearSaveBtn" class="btn-link">Tozalash</button>
+          </div>
+          <ul id="flightLog" class="flight-log"></ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="helpModalTitle">Boshqaruv va Yordam (H)</h2>
+        <button id="closeHelpBtn" class="btn-close">✕</button>
+      </div>
+      <div id="helpModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
